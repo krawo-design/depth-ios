@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: depth-ios-manual
+  group: depth-ios-${{ github.event.head_commit.message == 'Build DEPTH with Xcode 26' && 'compatibility' || 'manual' }}
   cancel-in-progress: false
 
 jobs:
@@ -24,8 +24,10 @@ jobs:
       github.ref_name == github.event.repository.default_branch &&
       ((github.event_name == 'workflow_dispatch' && inputs.free_only && github.actor == github.repository_owner) ||
        (github.event_name == 'push' &&
-         (github.event.head_commit.message == 'Build DEPTH once' || github.actor == github.repository_owner)))
-    runs-on: xcode-27
+         (github.event.head_commit.message == 'Build DEPTH once' || github.event.head_commit.message == 'Build DEPTH with Xcode 26' || github.actor == github.repository_owner)))
+    runs-on: ${{ github.event.head_commit.message == 'Build DEPTH with Xcode 26' && 'macos-26' || 'xcode-27' }}
+    env:
+      MIN_SDK: ${{ github.event.head_commit.message == 'Build DEPTH with Xcode 26' && '26' || '27' }}
     timeout-minutes: 15
     steps:
       - name: Read DEPTH sources
@@ -39,7 +41,7 @@ jobs:
           set -euo pipefail
           xcodebuild -version
           sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
-          test "${sdk%%.*}" -ge 27
+          test "${sdk%%.*}" -ge "$MIN_SDK"
           echo "838398253fa158d50f068f751a5d494f1f8e216c89b90ee0a8b36d556fc9e310  DepthSource.zip" | shasum -a 256 -c -
           unzip -q DepthSource.zip -d "$RUNNER_TEMP/source"
           cd "$RUNNER_TEMP/source"
